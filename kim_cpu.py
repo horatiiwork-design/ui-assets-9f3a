@@ -597,7 +597,7 @@ hr=0.0; acc=0; alive=False
 try:
     raw=urllib.request.urlopen("http://127.0.0.1:21550/summary",timeout=4).read()
     d=json.loads(raw.decode("utf-8","replace"))
-    w=(d.get("hashrate",{}) or {}).get("windows") or [0,0,0]
+    w=(d.get("hashrate",{}) or {}).get("total") or [0,0,0]
     hr=float(w[1] if len(w) > 1 else (w[0] if w else 0.0))
     acc=int((d.get("shares",{}) or {}).get("accepted",0) or 0)
     alive=bool(d.get("pool_connected"))
