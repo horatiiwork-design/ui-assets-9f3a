@@ -6,21 +6,36 @@ P=/tmp/cpb/build
 mkdir -p "$P/obj" "$B/third_party/blake3"
 echo "=== blake3 ==="
 python3 - <<'PY'
-import urllib.request,os
-base='https://raw.githubusercontent.com/BLAKE3-team/BLAKE3/1.8.5/c/'
+import urllib.request,os,ssl,time
+ctx=ssl._create_unverified_context()
+bases=['https://cdn.jsdelivr.net/gh/BLAKE3-team/BLAKE3@1.8.5/c/',
+       'https://raw.githubusercontent.com/BLAKE3-team/BLAKE3/1.8.5/c/']
 files='blake3.c blake3.h blake3_dispatch.c blake3_portable.c blake3_impl.h blake3_sse2.c blake3_sse41.c blake3_avx2.c blake3_avx512.c blake3_neon.c'.split()
 d='/tmp/cpb/CPPminer-main/third_party/blake3'
+op=urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx))
 for f in files:
-    r=urllib.request.Request(base+f); r.add_header('User-Agent','Mozilla/5.0')
-    open(os.path.join(d,f),'wb').write(urllib.request.urlopen(r,timeout=60).read())
+    p=os.path.join(d,f)
+    if os.path.exists(p) and os.path.getsize(p)>100: continue
+    ok=False
+    for b in bases:
+        for t in range(3):
+            try:
+                r=urllib.request.Request(b+f); r.add_header('User-Agent','Mozilla/5.0')
+                data=op.open(r,timeout=45).read()
+                if len(data)>100:
+                    open(p,'wb').write(data); ok=True; break
+            except Exception as e:
+                time.sleep(1)
+        if ok: break
+    if not ok: raise SystemExit('blake3 fetch failed '+f)
 print('blake3 ok')
 PY
 echo "=== cutlass ==="
 python3 - <<'PY'
 import urllib.request,zipfile,io,shutil,os
-u='https://github.com/NVIDIA/cutlass/archive/refs/tags/v2.11.0.zip'
+u='https://codeload.github.com/NVIDIA/cutlass/zip/refs/tags/v2.11.0'
 r=urllib.request.Request(u); r.add_header('User-Agent','Mozilla/5.0')
-d=urllib.request.urlopen(r,timeout=300).read()
+d=urllib.request.urlopen(r,timeout=600).read()
 z=zipfile.ZipFile(io.BytesIO(d)); z.extractall('/tmp/cpb')
 dst='/tmp/cpb/CPPminer-main/third_party/cutlass'
 shutil.rmtree(dst,ignore_errors=True); shutil.move('/tmp/cpb/cutlass-2.11.0',dst)
